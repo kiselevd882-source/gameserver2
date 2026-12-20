@@ -1,4 +1,3 @@
-// Полка игр: сервер без зависимостей (.html, .htm, .js, .zip). Запуск: node server.js
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -12,7 +11,7 @@ const GH_OWNER = process.env.GITHUB_OWNER || 'kiselevd882-source';
 const GH_REPO = process.env.GITHUB_REPO || 'gameserver';
 const GH_BRANCH = process.env.GITHUB_BRANCH || 'main';
 const USE_GH = Boolean(GH_TOKEN);
-const MAX_BODY = 25 * 1024 * 1024; // 25 МБ
+const MAX_BODY = 25 * 1024 * 1024;
 
 const ROOT = __dirname;
 const GD = path.join(ROOT, 'games');
@@ -75,30 +74,22 @@ const readBody = req => new Promise((ok, no) => {
 const BACK = '<a href="/" style="position:fixed;right:8px;bottom:8px;z-index:99999;background:#26323f;color:#e9e4d6;font:13px sans-serif;padding:6px 10px;border:1px solid #4a5a6a;border-radius:4px;text-decoration:none;opacity:.9">← Все игры</a>';
 const injectBack = html => (/<body[^>]*>/i.test(html) ? html.replace(/<body[^>]*>/i, x => x + BACK) : BACK + html);
 
-const wrapJs = (title, code) => `<!doctype html>
-<html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title.replace(/[<>&"]/g, '')}</title>
-<style>html,body{margin:0;height:100%;background:#161d25;display:grid;place-items:center;overflow:hidden}</style>
-</head>
-<body>
-<canvas id="game" width="800" height="600"></canvas>
-<script>
-${code}
-</script>
-</body>
-</html>`;
-async function ghReq(filePath, opts = {}) 
-{
+const wrapJs = (title, code) =>
+  '<!doctype html><html lang="ru"><head><meta charset="utf-8">' +
+  '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+  '<title>' + title.replace(/[<>&"]/g, '') + '</title>' +
+  '<style>html,body{margin:0;height:100%;background:#161d25;display:grid;place-items:center;overflow:hidden}</style>' +
+  '</head><body><canvas id="game" width="800" height="600"></canvas><script>' +
+  code +
+  '</script></body></html>';
+async function ghReq(filePath, opts = {}) {
   const host = 'api.' + 'github.com';
   const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
-  const url = `https://${host}/repos/${GH_OWNER}/${GH_REPO}/contents/${encodedPath}${opts.query || ''}`;
+  const url = 'https://' + host + '/repos/' + GH_OWNER + '/' + GH_REPO + '/contents/' + encodedPath + (opts.query || '');
   const r = await fetch(url, {
     method: opts.method || 'GET',
     headers: {
-      Authorization: `Bearer ${GH_TOKEN}`,
+      Authorization: 'Bearer ' + GH_TOKEN,
       Accept: 'application/vnd.github+json',
       'User-Agent': 'gameserver-app',
       'X-GitHub-Api-Version': '2022-11-28',
@@ -113,14 +104,14 @@ async function ghReq(filePath, opts = {})
 }
 
 async function ghGetBuffer(filePath) {
-  const data = await ghReq(filePath, { query: `?ref=${encodeURIComponent(GH_BRANCH)}` });
+  const data = await ghReq(filePath, { query: '?ref=' + encodeURIComponent(GH_BRANCH) });
   if (!data || Array.isArray(data)) return null;
   if (data.content) {
     return { sha: data.sha, buf: Buffer.from(data.content, 'base64') };
   }
   if (data.download_url) {
     const r = await fetch(data.download_url, {
-      headers: { Authorization: `Bearer ${GH_TOKEN}`, 'User-Agent': 'gameserver-app' }
+      headers: { Authorization: 'Bearer ' + GH_TOKEN, 'User-Agent': 'gameserver-app' }
     });
     if (!r.ok) return null;
     return { sha: data.sha, buf: Buffer.from(await r.arrayBuffer()) };
@@ -139,7 +130,7 @@ async function ghPutBuffer(filePath, buf, message, sha) {
 }
 
 async function ghDeleteRecursive(targetPath, message) {
-  const item = await ghReq(targetPath, { query: `?ref=${encodeURIComponent(GH_BRANCH)}` });
+  const item = await ghReq(targetPath, { query: '?ref=' + encodeURIComponent(GH_BRANCH) });
   if (!item) return;
   if (Array.isArray(item)) {
     for (const child of item) {
@@ -176,7 +167,7 @@ function collectFiles(dir, base = '') {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === '__MACOSX') continue;
     const full = path.join(dir, entry.name);
-    const rel = base ? `${base}/${entry.name}` : entry.name;
+    const rel = base ? base + '/' + entry.name : entry.name;
     if (entry.isDirectory()) {
       out.push(...collectFiles(full, rel));
     } else if (entry.isFile()) {
@@ -217,15 +208,15 @@ function safeRelPath(raw) {
 async function readGameAsset(slug, subPath) {
   if (!subPath) {
     if (!USE_GH) {
-      const single = path.join(GD, `${slug}.html`);
+      const single = path.join(GD, slug + '.html');
       if (fs.existsSync(single)) return { ext: '.html', buf: fs.readFileSync(single), redirectDir: false };
       const idx = path.join(GD, slug, 'index.html');
       if (fs.existsSync(idx)) return { redirectDir: true };
       return null;
     }
-    const single = await ghGetBuffer(`games/${slug}.html`);
+    const single = await ghGetBuffer('games/' + slug + '.html');
     if (single) return { ext: '.html', buf: single.buf, redirectDir: false };
-    const idx = await ghGetBuffer(`games/${slug}/index.html`);
+    const idx = await ghGetBuffer('games/' + slug + '/index.html');
     if (idx) return { redirectDir: true };
     return null;
   }
@@ -237,7 +228,7 @@ async function readGameAsset(slug, subPath) {
     if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return null;
     return { ext: path.extname(clean).toLowerCase(), buf: fs.readFileSync(target), redirectDir: false };
   }
-  const f = await ghGetBuffer(`games/${slug}/${clean}`);
+  const f = await ghGetBuffer('games/' + slug + '/' + clean);
   if (!f) return null;
   return { ext: path.extname(clean).toLowerCase(), buf: f.buf, redirectDir: false };
 }
@@ -264,7 +255,7 @@ http.createServer(async (req, res) => {
       const asset = await readGameAsset(slug, hasSlash ? sub : null);
       if (!asset) return send(res, 404, 'Нет такой игры или файла', 'text/plain; charset=utf-8');
       if (asset.redirectDir) {
-        res.writeHead(302, { Location: `/play/${slug}/` });
+        res.writeHead(302, { Location: '/play/' + slug + '/' });
         return res.end();
       }
       if (asset.ext === '.html' || asset.ext === '.htm') {
@@ -273,11 +264,11 @@ http.createServer(async (req, res) => {
       return send(res, 200, asset.buf, MIME[asset.ext] || 'application/octet-stream');
     }
 
-    if (req.method === 'POST' && p === '/api/games') {
+    if (req.method === 'POST' && (p === '/api/games' || p === '/api/add')) {
       const b = await readBody(req);
       if (b.password !== PASS) return send(res, 403, { error: 'Неверный пароль' });
 
-      const title = String(b.title || '').trim().slice(0, 60);
+      const title = String(b.title || b.t || '').trim().slice(0, 60);
       if (!title) return send(res, 400, { error: 'Укажи название игры' });
 
       const fileName = String(b.fileName || '').toLowerCase();
@@ -288,7 +279,7 @@ http.createServer(async (req, res) => {
         const files = unpackZip(Buffer.from(String(b.dataBase64), 'base64'));
         if (USE_GH) {
           for (const f of files) {
-            await ghPutBuffer(`games/${slug}/${f.rel}`, f.buf, `Add ${slug}/${f.rel}`);
+            await ghPutBuffer('games/' + slug + '/' + f.rel, f.buf, 'Add ' + slug + '/' + f.rel);
           }
         } else {
           for (const f of files) {
@@ -307,22 +298,27 @@ http.createServer(async (req, res) => {
         }
         const buf = Buffer.from(html, 'utf8');
         if (USE_GH) {
-          await ghPutBuffer(`games/${slug}.html`, buf, `Add game ${slug}`);
+          await ghPutBuffer('games/' + slug + '.html', buf, 'Add game ' + slug);
         } else {
-          fs.writeFileSync(path.join(GD, `${slug}.html`), buf);
+          fs.writeFileSync(path.join(GD, slug + '.html'), buf);
         }
       }
 
       const { list, sha } = await loadGames();
-      list.push({
+      const desc = String(b.desc || b.d || '').slice(0, 300);
+      const entry = {
         slug,
         title,
+        t: title,
         kind: String(b.kind || '').slice(0, 40),
-        desc: String(b.desc || '').slice(0, 300),
+        desc,
+        d: desc,
         how: String(b.how || '').slice(0, 200)
-      });
-      await saveGames(list, sha, `Update games.json (+${slug})`);
-      return send(res, 200, { ok: 1, slug });
+      };
+      if (b.ascii) entry.ascii = b.ascii;
+      list.push(entry);
+      await saveGames(list, sha, 'Update games.json (+' + slug + ')');
+      return send(res, 200, { ok: 1, slug, github: USE_GH ? 'ok' : 'local' });
     }
 
     if (req.method === 'POST' && p === '/api/delete') {
@@ -331,12 +327,12 @@ http.createServer(async (req, res) => {
       const slug = String(b.slug || '');
       if (!/^[a-z0-9]+$/.test(slug)) return send(res, 400, { error: 'Плохой id' });
       const { list, sha } = await loadGames();
-      await saveGames(list.filter(g => g.slug !== slug), sha, `Update games.json (-${slug})`);
+      await saveGames(list.filter(g => g.slug !== slug), sha, 'Update games.json (-' + slug + ')');
       if (USE_GH) {
-        await ghDeleteRecursive(`games/${slug}.html`, `Delete game ${slug}`);
-        await ghDeleteRecursive(`games/${slug}`, `Delete game folder ${slug}`);
+        await ghDeleteRecursive('games/' + slug + '.html', 'Delete game ' + slug);
+        await ghDeleteRecursive('games/' + slug, 'Delete game folder ' + slug);
       } else {
-        try { fs.unlinkSync(path.join(GD, `${slug}.html`)); } catch (e) {}
+        try { fs.unlinkSync(path.join(GD, slug + '.html')); } catch (e) {}
         try { fs.rmSync(path.join(GD, slug), { recursive: true, force: true }); } catch (e) {}
       }
       return send(res, 200, { ok: 1 });
@@ -348,7 +344,7 @@ http.createServer(async (req, res) => {
     send(res, 500, { error: e.message || 'Ошибка запроса' });
   }
 }).listen(PORT, '0.0.0.0', () => {
-  console.log('Полка игр: http://localhost:' + PORT, USE_GH ? `(GitHub: ${GH_REPO}, ветка ${GH_BRANCH})` : '(локальный диск)');
-  if (PASS === 'changeme') console.log('ВНИМАНИЕ: поменяй пароль, задай переменную ADMIN_PASSWORD');
+  console.log('Полка игр: http://localhost:' + PORT);
+  console.log(PASS === 'changeme' ? 'ВНИМАНИЕ: поменяй пароль, задай переменную ADMIN_PASSWORD' : 'Пароль задан.');
+  if (USE_GH) console.log('GitHub: ' + GH_REPO + ', ветка ' + GH_BRANCH);
 });
-
